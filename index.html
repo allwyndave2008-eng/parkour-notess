@@ -11,8 +11,6 @@
             overflow: hidden;
             height: 100vh;
         }
-        
-        /* Input Screen */
         #input-screen {
             position: fixed;
             top: 0; left: 0;
@@ -23,13 +21,10 @@
             align-items: center;
             justify-content: center;
             z-index: 100;
-            transition: transform 0.5s ease;
         }
-        
         #input-screen.hidden {
-            transform: translateY(-100%);
+            display: none;
         }
-        
         h1 {
             font-size: 3em;
             margin-bottom: 10px;
@@ -37,12 +32,6 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-        
-        .subtitle {
-            color: #888;
-            margin-bottom: 40px;
-        }
-        
         .input-box {
             background: rgba(255,255,255,0.05);
             padding: 40px;
@@ -51,7 +40,6 @@
             width: 90%;
             max-width: 600px;
         }
-        
         textarea {
             width: 100%;
             height: 150px;
@@ -63,18 +51,6 @@
             font-size: 16px;
             resize: none;
         }
-        
-        .or {
-            text-align: center;
-            margin: 20px 0;
-            color: #666;
-        }
-        
-        input[type="file"] {
-            display: block;
-            margin: 20px auto;
-        }
-        
         button {
             background: linear-gradient(90deg, #00ffff, #00ccff);
             color: black;
@@ -85,267 +61,121 @@
             border-radius: 30px;
             cursor: pointer;
             margin-top: 20px;
-            transition: transform 0.2s;
         }
-        
-        button:hover {
-            transform: scale(1.05);
-        }
-        
-        /* Animation Canvas */
         #game-canvas {
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
             display: none;
         }
-        
-        /* Controls */
-        #controls {
-            position: fixed;
-            bottom: 20px; left: 20px;
-            z-index: 50;
-            display: none;
-        }
-        
-        #controls button {
-            background: rgba(0,255,255,0.2);
-            color: #00ffff;
-            border: 1px solid #00ffff;
-            padding: 10px 20px;
-            font-size: 14px;
-        }
     </style>
 </head>
 <body>
-    <!-- Input Screen -->
     <div id="input-screen">
-        <h1>🏃 Lecture Parkour 🏙️</h1>
-        <p class="subtitle">Turn your notes into a runner</p>
-        
+        <h1>Lecture Parkour</h1>
         <div class="input-box">
             <textarea id="input-text" placeholder="Paste your lecture notes here..."></textarea>
-            
-            <p class="or">— OR —</p>
-            
-            <input type="file" id="input-file" accept=".pdf">
-            
-            <button onclick="startParkour()">RUN! 🏃‍♂️</button>
+            <br><br>
+            <button id="run-btn">RUN!</button>
         </div>
     </div>
-    
-    <!-- Animation -->
     <canvas id="game-canvas"></canvas>
-    
-    <!-- Controls -->
-    <div id="controls">
-        <button onclick="restart()">🔄 Replay</button>
-        <button onclick="reset()">🏠 Home</button>
-    </div>
-    
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        
-        const canvas = document.getElementById('game-canvas');
-        const ctx = canvas.getContext('2d');
-        
+        const canvas = document.getElementById("game-canvas");
+        const ctx = canvas.getContext("2d");
         let runners = [];
         let buildings = [];
-        let animationId;
-        let startTime;
         
-        // Resize canvas
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
             generateCity();
         }
-        window.addEventListener('resize', resize);
         
-        // Generate city background
         function generateCity() {
             buildings = [];
             let x = 0;
             while(x < canvas.width + 200) {
                 const w = 50 + Math.random() * 100;
                 const h = 100 + Math.random() * 300;
-                buildings.push({ x, w, h });
+                buildings.push({x: x, w: w, h: h});
                 x += w + 10 + Math.random() * 20;
             }
         }
         
-        // Parse PDF
-        async function parsePDF(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-            let text = '';
-            for(let i = 1; i <= pdf.numPages; i++) {
-                const page = await pdf.getPage(i);
-                const content = await page.getTextContent();
-                text += content.items.map(item => item.str).join(' ') + '\n\n';
-            }
-            return text;
-        }
-        
-        // Start the parkour
-        async function startParkour() {
-            let text = '';
-            
-            const textInput = document.getElementById('input-text').value;
-            const fileInput = document.getElementById('input-file').files[0];
-            
-            if(fileInput) {
-                if(fileInput.name.endsWith('.pdf')) {
-                    text = await parsePDF(fileInput);
-                } else {
-                    alert('Please upload a PDF file');
-                    return;
-                }
-            } else if(textInput.trim()) {
-                text = textInput;
-            } else {
-                alert('Please enter text or upload a PDF');
+        document.getElementById("run-btn").addEventListener("click", function() {
+            const text = document.getElementById("input-text").value;
+            if (!text.trim()) {
+                alert("Please paste some text!");
                 return;
             }
             
-            // Split into runners (sentences)
-            runners = text.split(/[.!?]+/)
-                .map(s => s.trim())
-                .filter(s => s.length > 10)
-                .slice(0, 15); // Limit to 15 runners
+            runners = text.split(".").map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 10; }).slice(0, 15);
             
-            if(runners.length === 0) {
-                alert('Not enough text to animate!');
+            if (runners.length === 0) {
+                alert("Not enough text!");
                 return;
             }
             
-            // Hide input, show canvas
-            document.getElementById('input-screen').classList.add('hidden');
-            canvas.style.display = 'block';
-            document.getElementById('controls').style.display = 'block';
-            
+            document.getElementById("input-screen").classList.add("hidden");
+            canvas.style.display = "block";
             resize();
             startTime = Date.now();
             animate();
-        }
+        });
         
-        // Animation loop
+        let startTime = Date.now();
+        
         function animate() {
             const now = Date.now();
             const elapsed = (now - startTime) / 1000;
             
-            // Clear
-            ctx.fillStyle = '#0a0a0f';
+            ctx.fillStyle = "#0a0a0f";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             
-            // Draw buildings (parallax)
             const scroll = (elapsed * 100) % (canvas.width + 200);
             
-            // Ground
-            ctx.fillStyle = '#1a1a2e';
+            ctx.fillStyle = "#1a1a2e";
             ctx.fillRect(0, canvas.height - 80, canvas.width, 80);
             
-            // Buildings
-            buildings.forEach((b, i) => {
+            for (let i = 0; i < buildings.length; i++) {
+                const b = buildings[i];
                 const x = b.x - scroll;
-                if(x > -b.w && x < canvas.width) {
+                if (x > -b.w && x < canvas.width) {
                     const shade = 20 + (i % 3) * 15;
-                    ctx.fillStyle = `rgb(${shade}, ${shade}, ${shade + 10})`;
+                    ctx.fillStyle = "rgb(" + shade + "," + shade + "," + (shade + 10) + ")";
                     ctx.fillRect(x, canvas.height - 80 - b.h, b.w, b.h);
-                    
-                    // Windows
-                    ctx.fillStyle = `rgba(255,255,100, ${0.3 + Math.sin(elapsed + i) * 0.2})`;
-                    for(let wy = canvas.height - 70 - b.h; wy < canvas.height - 90; wy += 30) {
-                        for(let wx = x + 10; wx < x + b.w - 20; wx += 25) {
-                            if(Math.random() > 0.3) {
-                                ctx.fillRect(wx, wy, 10, 15);
-                            }
-                        }
-                    }
                 }
-            });
+            }
             
-            // Draw runners
-            runners.forEach((runner, i) => {
+            for (let i = 0; i < runners.length; i++) {
                 const delay = i * 0.8;
                 const time = elapsed - delay;
-                
-                if(time < 0 || time > 6) return;
+                if (time < 0 || time > 6) continue;
                 
                 const progress = time / 4;
-                if(progress > 1) return;
+                if (progress > 1) continue;
                 
-                // Position
-                const startX = -200;
-                const endX = canvas.width + 200;
-                const x = startX + (endX - startX) * progress;
-                
-                // Jump (parkour!)
+                const x = -200 + (canvas.width + 400) * progress;
                 let y = canvas.height - 120;
-                const jumpPhase = Math.sin(progress * Math.PI);
-                const isJumping = progress > 0.2 && progress < 0.7;
                 
-                if(isJumping) {
+                if (progress > 0.2 && progress < 0.7) {
                     y -= Math.sin(progress * Math.PI) * 120;
                 }
                 
-                // Shadow
-                ctx.fillStyle = 'rgba(0,0,0,0.3)';
-                ctx.beginPath();
-                ctx.ellipse(x, canvas.height - 85, 30, 8, 0, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.fillStyle = (progress > 0.2 && progress < 0.7) ? "#ff00ff" : "#00ffff";
+                ctx.font = "bold 28px Arial";
+                ctx.textAlign = "center";
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.shadowBlur = 15;
                 
-                // Text
-                ctx.font = 'bold 28px Arial';
-                ctx.textAlign = 'center';
-                
-                // Glow effect
-                ctx.shadowColor = isJumping ? '#ff00ff' : '#00ffff';
-                ctx.shadowBlur = isJumping ? 30 : 15;
-                
-                ctx.fillStyle = isJumping ? '#ff00ff' : '#00ffff';
-                ctx.fillText(runner.substring(0, 50) + (runner.length > 50 ? '...' : ''), x, y);
-                
+                let text = runners[i].substring(0, 50);
+                if (runners[i].length > 50) text += "...";
+                ctx.fillText(text, x, y);
                 ctx.shadowBlur = 0;
-                
-                // Trail effect when jumping
-                if(isJumping) {
-                    ctx.globalAlpha = 0.3;
-                    ctx.fillStyle = '#ff00ff';
-                    ctx.fillText(runner.substring(0, 30), x - 40, y - 20);
-                    ctx.fillText(runner.substring(0, 20), x - 70, y - 35);
-                    ctx.globalAlpha = 1;
-                }
-            });
-            
-            // Speed lines
-            ctx.strokeStyle = 'rgba(0,255,255,0.1)';
-            ctx.lineWidth = 2;
-            for(let i = 0; i < 5; i++) {
-                const y = 100 + Math.random() * (canvas.height - 200);
-                const len = 50 + Math.random() * 100;
-                ctx.beginPath();
-                ctx.moveTo(canvas.width - (elapsed * 500 % (canvas.width + 100))), y);
-                ctx.lineTo(canvas.width - (elapsed * 500 % (canvas.width + 100))) - len, y);
-                ctx.stroke();
             }
             
-            // Loop
-            animationId = requestAnimationFrame(animate);
-        }
-        
-        function restart() {
-            startTime = Date.now();
-        }
-        
-        function reset() {
-            cancelAnimationFrame(animationId);
-            document.getElementById('input-screen').classList.remove('hidden');
-            canvas.style.display = 'none';
-            document.getElementById('controls').style.display = 'none';
-            document.getElementById('input-text').value = '';
-            document.getElementById('input-file').value = '';
+            requestAnimationFrame(animate);
         }
     </script>
 </body>
